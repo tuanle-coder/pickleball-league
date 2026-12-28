@@ -11,9 +11,15 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400..700&display=swap" rel="stylesheet">
 
+<script src="config.js"></script>
+<script type="module">
+  import * as CORE from "./core.js";
+  window.CORE = CORE;
+</script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getDatabase, ref, onValue, set, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+  import { getAuth, onAuthStateChanged, signInWithCustomToken, signOut } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
   const app = initializeApp({
     apiKey: "AIzaSyB8nOFyKNikVABnqYZ97kStOsQepVhzXB8",
     authDomain: "pickleball-league-18624.firebaseapp.com",
@@ -23,7 +29,12 @@
     messagingSenderId: "136286431509",
     appId: "1:136286431509:web:f33687b2d50b65a373a11c"
   });
-  window.__fb = { db: getDatabase(app), ref, onValue, set };
+  window.__fb = {
+    db: getDatabase(app), ref, onValue, set, update,
+    onAuth: f => onAuthStateChanged(getAuth(app), f),
+    signIn: t => signInWithCustomToken(getAuth(app), t),
+    signOut: () => signOut(getAuth(app)),
+  };
   window.dispatchEvent(new Event("fb-ready"));
 </script>
 
@@ -418,6 +429,7 @@ svg text{font-family:var(--disp)}
 .hero .art{position:absolute;pointer-events:none;fill:none;stroke:var(--gold2);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;opacity:.22}
 .hero>*:not(.art){position:relative}
 </style>
+<link rel="stylesheet" href="club.css">
 </head>
 <body>
 <div class="deco" aria-hidden="true">
@@ -430,6 +442,7 @@ svg text{font-family:var(--disp)}
 </div>
 <div id="root"></div>
 
+<script type="text/babel" data-presets="react" src="club.jsx"></script>
 <script type="text/babel" data-presets="react">
 const {useState,useEffect,useMemo,useRef,useCallback}=React;
 
@@ -464,7 +477,7 @@ function normalize(d){
   ["1","2"].forEach(t=>{
     const x=(d.teams||{})[t]||{};
     teams[t]={name:x.name||("Team "+t),
-      members:toArr(x.members).filter(m=>m&&m.name).map(m=>({name:String(m.name),rank:m.rank==="B"?"B":"A"}))};
+      members:toArr(x.members).filter(m=>m&&m.name).map(m=>({name:String(m.name),rank:m.rank==="B"?"B":"A",id:window.CORE.memberId(m)}))};
   });
   const rounds=toArr(d.rounds).map(r=>({
     date:r&&r.date?String(r.date):"",
@@ -693,7 +706,7 @@ function useLeague(){
       const r=fb.ref(fb.db,ROOT);
       fb.onValue(r,snap=>{
         const v=snap.val();
-        if(!v){fb.set(r,DEFAULT_DATA);return;}
+        if(!v){if(!CLUB_DEMO)fb.set(r,DEFAULT_DATA).catch(()=>{});return;}
         const n=normalize(v);
         setData(n);setLoaded(true);
         try{localStorage.setItem(LS_KEY,JSON.stringify(n));}catch(e){}
@@ -709,7 +722,7 @@ function useLeague(){
   const save=useCallback((path,value)=>{
     setData(prev=>normalize(setIn(prev,path,value)));
     const fb=window.__fb;
-    if(fb){
+    if(fb&&!CLUB_DEMO){
       const p=path.length?ROOT+"/"+path.join("/"):ROOT;
       fb.set(fb.ref(fb.db,p),value).catch(e=>alert("Không lưu được: "+e.message));
     }
@@ -725,6 +738,7 @@ const IcEdit=()=><Svg><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 1
 const IcChart=()=><Svg><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></Svg>;
 const IcUsers=()=><Svg><circle cx="9" cy="7" r="4"/><path d="M2 21v-1a6 6 0 0112 0v1"/><path d="M16 3.1a4 4 0 010 7.8"/><path d="M22 21v-1a6 6 0 00-4-5.6"/></Svg>;
 const IcSliders=()=><Svg><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></Svg>;
+const IcWallet=()=><Svg><path d="M3 7a2 2 0 012-2h13v4"/><path d="M3 7v11a2 2 0 002 2h16V9H5a2 2 0 01-2-2z"/><path d="M17 14.5h.01"/></Svg>;
 const IcTrash=()=><Svg><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></Svg>;
 const IcPen=()=><Svg><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></Svg>;
 const IcUp=()=><Svg><path d="M18 15l-6-6-6 6"/></Svg>;
@@ -905,9 +919,10 @@ function Picker({team,t,sel,onChange,rank,max=2}){
   );
 }
 
-function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur}){
+function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur,ro}){
   const w=winner(m);
-  const [open,setOpen]=useState(!w);
+  const [open0,setOpen]=useState(!w);
+  const open=open0&&!ro;
   const fin=isFinal(m); // Final Battle: đánh xoay vòng, chọn bao nhiêu người cũng được
   const [editName,setEditName]=useState(false); // ô sửa tên trận chỉ hiện khi bấm ✏️
   const [label,setLabel]=useState(m.label);
@@ -926,7 +941,7 @@ function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur}){
           {won&&<span className="plus">+{matchPts(data.config,m)}</span>}
         </div>
         <div className={"picked"+(m[key].length?"":" none")}>
-          {m[key].length?(fin?<><span className="cnt">{m[key].length} người</span>{m[key].join(", ")}</>:m[key].join(" & ")):(fin?"Chọn tất cả người tham gia":"Chọn người đánh")}
+          {m[key].length?(fin?<><span className="cnt">{m[key].length} người</span>{m[key].join(", ")}</>:m[key].join(" & ")):(ro?"Chưa xếp người":fin?"Chọn tất cả người tham gia":"Chọn người đánh")}
         </div>
         {open&&<Picker team={data.teams[t]} t={t} sel={m[key]} rank={null} max={fin?99:2} onChange={v=>save([...base,key],v)}/>}
       </div>
@@ -941,8 +956,8 @@ function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur}){
         {courtOf(m.label)&&<span className={"court c"+courtOf(m.label)}>Sân {courtOf(m.label)}</span>}
         {timeOf(m.label)&&<span className="mtime2">{timeOf(m.label)}</span>}
         {w?<span className="sdot ok" title="Đã xong">✓</span>:isNext?<span className="sdot run" title="Đang đấu"/>:null}
-        <button className="iconbtn" aria-label={open?"Thu gọn":"Đổi người"} title={open?"Thu gọn":"Đổi người"} onClick={()=>{setEditName(!open);setOpen(!open);}}>{open?<IcUp/>:<IcPen/>}</button>
-        <button className="iconbtn" aria-label="Xoá trận" onClick={onDelete}><IcTrash/></button>
+        {!ro&&<><button className="iconbtn" aria-label={open?"Thu gọn":"Đổi người"} title={open?"Thu gọn":"Đổi người"} onClick={()=>{setEditName(!open);setOpen(!open);}}>{open?<IcUp/>:<IcPen/>}</button>
+        <button className="iconbtn" aria-label="Xoá trận" onClick={onDelete}><IcTrash/></button></>}
       </div>
       {open&&editName&&<div className="lblrow">
         <input className="field" value={label} placeholder="Tên trận · Sân 1 · 18:30"
@@ -950,11 +965,11 @@ function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur}){
           onBlur={()=>{if(label!==m.label)save([...base,"label"],label);}}/>
       </div>}
       <div className="cols">{col("1")}{col("2")}</div>
-      <div className="score">
-        <input type="number" inputMode="numeric" min="0" value={m.sa} placeholder="0" className={w==="1"?"w":""} style={{"--tc":TEAM_HEX["1"]}}
+      <div className={"score"+(ro?" ro":"")}>
+        <input type="number" inputMode="numeric" min="0" disabled={ro} value={m.sa} placeholder="0" className={w==="1"?"w":""} style={{"--tc":TEAM_HEX["1"]}}
           onChange={e=>save([...base,"sa"],e.target.value)} onBlur={onScoreBlur}/>
         <span className="colon">:</span>
-        <input type="number" inputMode="numeric" min="0" value={m.sb} placeholder="0" className={w==="2"?"w":""} style={{"--tc":TEAM_HEX["2"]}}
+        <input type="number" inputMode="numeric" min="0" disabled={ro} value={m.sb} placeholder="0" className={w==="2"?"w":""} style={{"--tc":TEAM_HEX["2"]}}
           onChange={e=>save([...base,"sb"],e.target.value)} onBlur={onScoreBlur}/>
       </div>
       {tie&&<div className="warnline2">Tỉ số đang hoà — trận chưa được tính điểm</div>}
@@ -962,7 +977,7 @@ function MatchCard({m,mi,ri,data,save,isNext,onDelete,onScoreBlur}){
   );
 }
 
-function Entry({data,save,loaded,go}){
+function Entry({data,save,loaded,go,ro}){
   const [ri,setRi]=useState(0);
   const picked=useRef(false);
   const stripRef=useRef(null);
@@ -1023,7 +1038,7 @@ function Entry({data,save,loaded,go}){
   };
 
   return(<>
-    {noMembers&&<div className="banner"><span>Một đội chưa có thành viên.</span><button className="btn sm" onClick={()=>go("teams")}>Thêm ngay</button></div>}
+    {noMembers&&!ro&&<div className="banner"><span>Một đội chưa có thành viên.</span><button className="btn sm" onClick={()=>go("teams")}>Thêm ngay</button></div>}
     <div className="card" style={{padding:"12px 10px"}}>
       <div className="rstrip" ref={stripRef}>
         {data.rounds.map((x,i)=>{
@@ -1046,10 +1061,10 @@ function Entry({data,save,loaded,go}){
           <b>{fmtLong(dd.iso)||"Chưa đặt ngày"}</b>
           <small>{idx===0?"Ngày bắt đầu giải":dd.manual?"Đã chỉnh tay":"Tự động: thứ 2 kế tiếp"}</small>
         </div>
-        <label className="btn ghost sm dpick">Đổi ngày
+        {!ro&&<label className="btn ghost sm dpick">Đổi ngày
           <input type="date" value={dd.iso} onClick={openPicker} onChange={e=>setRoundDate(data,save,idx,e.target.value)}/>
-        </label>
-        {dd.manual&&<button className="btn ghost sm" title="Trả về lịch tự động" onClick={()=>save(["rounds",idx,"date"],null)}>↺</button>}
+        </label>}
+        {dd.manual&&!ro&&<button className="btn ghost sm" title="Trả về lịch tự động" onClick={()=>save(["rounds",idx,"date"],null)}>↺</button>}
       </div>
       <div className="duel">
         <div className="s"><div>{data.teams["1"].name}</div><b style={{color:"var(--t1)"}}>{s["1"]}</b></div>
@@ -1063,11 +1078,11 @@ function Entry({data,save,loaded,go}){
     {order.map((mi,k)=>(
       <React.Fragment key={idx+"-"+mi}>
         {k===firstDone&&k>0&&<div className="donesep"><span>Đã xong · {order.length-k} trận</span></div>}
-        <MatchCard m={r.matches[mi]} mi={mi} ri={idx} data={data} save={save}
+        <MatchCard m={r.matches[mi]} mi={mi} ri={idx} data={data} save={save} ro={ro}
           isNext={isNextM(mi)} onDelete={()=>delMatch(mi)} onScoreBlur={resort}/>
       </React.Fragment>
     ))}
-    <button className="btn ghost block" onClick={addMatch}>+ Thêm trận vào vòng {idx+1}</button>
+    {!ro&&<button className="btn ghost block" onClick={addMatch}>+ Thêm trận vào vòng {idx+1}</button>}
   </>);
 }
 
@@ -1292,7 +1307,9 @@ function TeamCard({t,data,save}){
   const add=()=>{
     const n=nm.trim();if(!n)return;
     if(exists(n)){alert(`"${n}" đã có trong danh sách`);return;}
-    save(["teams",t,"members"],[...team.members,{name:n,rank:rk}]);setNm("");
+    let id=window.CORE.memberId({name:n});
+    if(["1","2"].some(x=>data.teams[x].members.some(m=>m.id===id)))id+="_"+Date.now().toString(36);
+    save(["teams",t,"members"],[...team.members,{name:n,rank:rk,id}]);setNm("");
   };
   const remove=i=>{
     if(!confirm(`Xoá ${team.members[i].name} khỏi ${team.name}?`))return;
@@ -1303,7 +1320,7 @@ function TeamCard({t,data,save}){
     const n=(prompt("Đổi tên thành viên",old)||"").trim();
     if(!n||n===old)return;
     if(n.toLowerCase()!==old.toLowerCase()&&exists(n)){alert(`"${n}" đã có trong danh sách`);return;}
-    save(["teams",t,"members",i,"name"],n);
+    save(["teams",t,"members",i],{...team.members[i],name:n});
     const key=t==="1"?"a":"b";
     if(data.rounds.some(r=>r.matches.some(m=>m[key].includes(old))))
       save(["rounds"],data.rounds.map(r=>({...r,matches:r.matches.map(m=>({...m,[key]:m[key].map(x=>x===old?n:x)}))})));
@@ -1486,6 +1503,7 @@ function Settings({data,save}){
 // ─── APP ─────────────────────────────────────────────────────────────────────
 function App(){
   const {data,status,loaded,save}=useLeague();
+  const c=useClub(data,loaded);
   const [tab,setTab]=useState("home");
   const [member,setMember]=useState(null);
   const st=useMemo(()=>computeStats(data),[data]);
@@ -1501,19 +1519,23 @@ function App(){
     return()=>window.removeEventListener("popstate",onPop);
   },[]);
 
-  const TABS=[["home","Tổng quan",IcHome],["entry","Nhập liệu",IcEdit],["stats","Phân tích",IcChart],["teams","Đội",IcUsers],["settings","Cài đặt",IcSliders]];
+  const TABS=[["home","Tổng quan",IcHome],["entry","Nhập liệu",IcEdit],["stats","Phân tích",IcChart],
+    ...(c.on?[["club","Quỹ & lịch",IcWallet],["me","Tôi",IcUsers]]:[["teams","Đội",IcUsers],["settings","Cài đặt",IcSliders]])];
+  if(!c.canEdit)TABS[1]=["entry","Trận đấu",IcEdit];
   return(
     <div className="app">
       <TopBar data={data} st={st} status={status} tab={tab}/>
       <main>
         {tab==="home"&&<Overview data={data} st={st} an={an} go={go} openMember={openMember}/>}
-        {tab==="entry"&&<Entry data={data} save={save} loaded={loaded} go={go}/>}
+        {tab==="entry"&&<Entry data={data} save={save} loaded={loaded} go={go} ro={!c.canEdit}/>}
         {tab==="stats"&&<Analytics data={data} an={an} openMember={openMember}/>}
-        {tab==="teams"&&<>{["1","2"].map(t=><TeamCard key={t} t={t} data={data} save={save}/>)}</>}
-        {tab==="settings"&&<Settings data={data} save={save}/>}
+        {tab==="club"&&<ClubTab c={c} data={data}/>}
+        {tab==="me"&&<MeTab c={c} an={an} openMember={openMember} go={go}/>}
+        {c.canEdit&&tab==="teams"&&<>{["1","2"].map(t=><TeamCard key={t} t={t} data={data} save={save}/>)}</>}
+        {c.canEdit&&tab==="settings"&&<Settings data={data} save={save}/>}
       </main>
       <nav className="tabbar">
-        {TABS.map(([k,l,I])=><button key={k} className={tab===k?"on":""} onClick={()=>go(k)}><I/>{l}</button>)}
+        {TABS.map(([k,l,I])=><button key={k} className={tab===k||(k==="me"&&(tab==="teams"||tab==="settings"))?"on":""} onClick={()=>go(k)}><I/>{l}</button>)}
       </nav>
       {member&&<MemberSheet name={member} an={an} data={data} onClose={closeMember}/>}
     </div>

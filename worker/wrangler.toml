@@ -1,0 +1,19 @@
+name = "pickleball-club"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+[triggers]
+crons = ["0 * * * *"] # mỗi giờ; Worker tự xem đã tới giờ gửi poll, tạo đợt thu hay nhắc quỹ chưa
+
+[vars]
+DB_URL = "https://pickleball-league-18624-default-rtdb.firebaseio.com"
+SITE_URL = "https://tuanle-coder.github.io/pickleball-league/v2/"
+ALLOWED_ORIGINS = "https://tuanle-coder.github.io"
+TELEGRAM_CLIENT_ID = "9051999355" # số Client ID trong @BotFather > Login Widget
+
+# Đặt bằng `npx wrangler secret put <TÊN>`, KHÔNG ghi vào file này:
+#   BOT_TOKEN            token của bot
+#   TELEGRAM_SECRET      chuỗi ngẫu nhiên, bảo vệ webhook Telegram
+#   SEPAY_API_KEY        chuỗi ngẫu nhiên, khai trong webhook SePay
+#   FIREBASE_SA          nội dung file JSON service account của Firebase
+#   ADMIN_IDS            Telegram ID của các admin, cách nhau dấu phẩy

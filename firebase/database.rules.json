@@ -1,0 +1,35 @@
+{
+  "rules": {
+    "rounds": { ".read": true, ".write": true },
+    "teams": { ".read": true, ".write": true },
+    "league_ab": {
+      ".read": true,
+      ".write": "auth != null && root.child('club/users/' + auth.uid + '/role').val() === 'admin'"
+    },
+    "club": {
+      ".write": "auth != null && root.child('club/users/' + auth.uid + '/role').val() === 'admin'",
+      "users": {
+        ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val() === 'admin'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "want": {
+            ".write": "auth != null && auth.uid === $uid && root.child('club/users/' + $uid).exists()",
+            ".validate": "newData.isString() && newData.val().length <= 80"
+          }
+        }
+      },
+      "pending": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val() === 'admin'" },
+      "config": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" },
+      "links": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" },
+      "attendance": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" },
+      "showmatches": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" },
+      "fund": {
+        ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val() === 'admin'",
+        "charges": { "$mid": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/) && root.child('club/links/' + auth.uid).val() === $mid" } },
+        "payments": { "$mid": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/) && root.child('club/links/' + auth.uid).val() === $mid" } },
+        "expenses": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" },
+        "income": { ".read": "auth != null && root.child('club/users/' + auth.uid + '/role').val().matches(/^(admin|member)$/)" }
+      }
+    }
+  }
+}
