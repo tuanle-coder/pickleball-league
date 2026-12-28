@@ -1,5 +1,5 @@
 import {
-  clubConfig, leagueMembers, matchMemo, roundKey, upcomingRound, daysBetween, vnNow, fmtDate, votesByMember,
+  clubConfig, leagueMembers, matchMemo, roundKey, upcomingRound, daysBetween, vnNow, votesByMember,
   monthFeeLabel, feeKey, feeUpdates, fundSummary, totalIncome,
 } from "../../v2/core.js";
 import { hmac, sameSecret, signRS256, verifyRS256 } from "./jwt.js";
@@ -97,7 +97,15 @@ async function login(req, env) {
 }
 
 // ─── Bot ─────────────────────────────────────────────────────────────────────
-export const POLL_OPTIONS = [["yes", "✅ Có tham gia"], ["late", "⏰ Tham gia nhưng đến muộn"], ["no", "❌ Không tham gia"]];
+// Hai lựa chọn đầu là hai đội (đều tính là có tham gia), lựa chọn cuối là nghỉ. Người đầu danh sách là đội trưởng.
+const POLL_VOTES = ["yes", "yes", "no"];
+export function pollOptions(league) {
+  const all = leagueMembers(league);
+  return [...["1", "2"].map((t) => {
+    const lead = all.find((m) => m.team === t), name = ((league.teams || {})[t] || {}).name || "Team " + t;
+    return (lead ? `${name} - ${lead.name}` : name).slice(0, 100);
+  }), "Ngủ"];
+}
 
 async function telegramUpdate(env, u) {
   if (u.poll_answer && u.poll_answer.user) {
@@ -105,7 +113,7 @@ async function telegramUpdate(env, u) {
     const rk = await get(env, "club/polls/" + a.poll_id);
     if (!rk) return;
     const { uid } = await upsertUser(env, a.user.id, [a.user.first_name, a.user.last_name].filter(Boolean).join(" "), a.user.username);
-    const o = a.option_ids.length ? (POLL_OPTIONS[a.option_ids[0]] || [])[0] : null;
+    const o = a.option_ids.length ? POLL_VOTES[a.option_ids[0]] || null : null;
     await put(env, `club/attendance/${rk}/votes/${uid}`, o ? { o, at: Date.now() } : null); // rút phiếu → xoá
     return;
   }
@@ -186,8 +194,8 @@ async function attendanceTick(env, now) {
   if (t.day === cfg.pollDay && t.hour >= cfg.pollHour && !att.pollId) {
     const msg = await tg(env, "sendPoll", {
       chat_id: chatId, is_anonymous: false, allows_multiple_answers: false,
-      question: `Điểm danh Vòng ${next.i + 1} · ${fmtDate(next.iso)}`,
-      options: POLL_OPTIONS.map(([, text]) => ({ text })),
+      question: `Điểm danh | ${next.iso.slice(8)}.${next.iso.slice(5, 7)}`,
+      options: pollOptions(league).map((text) => ({ text })),
     });
     await patch(env, "club", {
       ["polls/" + msg.poll.id]: rk,

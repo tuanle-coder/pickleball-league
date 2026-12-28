@@ -104,10 +104,12 @@ test("thứ 5 gửi poll đúng một lần, ghi phiếu, nhắc người thiế
   assert.equal((await hourly(env, thu(10))).att, "idle");
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body.is_anonymous, false);
-  assert.match(sent[0].body.question, /Vòng 2 · 12\/10\/2026/);
+  assert.equal(sent[0].body.question, "Điểm danh | 12.10");
+  assert.deepEqual(sent[0].body.options.map((o) => o.text), ["Team 1 - Anh Hoàn", "Team 2 - Anh Tuấn", "Ngủ"]);
   const H = { "X-Telegram-Bot-Api-Secret-Token": "tgsecret" };
   const vote = (ids) => call("POST", "/telegram", { poll_answer: { poll_id: "P1", user: { id: 7, first_name: "H" }, option_ids: ids } }, H);
-  await vote([1]); assert.equal(store.club.attendance.r2.votes.tg7.o, "late");
+  await vote([1]); assert.equal(store.club.attendance.r2.votes.tg7.o, "yes");
+  await vote([2]); assert.equal(store.club.attendance.r2.votes.tg7.o, "no");
   await vote([]); assert.equal(store.club.attendance.r2.votes.tg7, undefined);
   await vote([0]);
   assert.equal((await hourly(env, sun(19))).att, "reminded");
