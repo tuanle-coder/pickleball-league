@@ -75,13 +75,18 @@ test("gợi ý chấm và chuyên cần", () => {
 });
 test("nội dung theo tháng vẫn nhận đúng người", () => {
   const dec = Date.UTC(2026, 11, 28), code = C.memoCode("anh_hoàn");
-  assert.equal(C.payMemo("anh_hoàn", "THANG {thang}", dec), code + " THANG 12");
-  assert.equal(C.payMemo("anh_hoàn", "Đóng quỹ {thang}/{nam}", dec), (code + " DONG QUY 12 2026").slice(0, 25).trim());
-  assert.equal(C.payMemo("anh_hoàn", "{thang}/{nam}", dec), code + " T12 2026");
-  assert.equal(C.payMemo("anh_hoàn", "", dec), code);
-  assert.match(C.payMemo("anh_hoàn", "THANG {thang}", Date.UTC(2026, 11, 31, 18)), /THANG 1$/);
+  assert.equal(C.payMemo("anh_hoàn", "THANG {thang}", dec, ""), code + " THANG 12");
+  assert.equal(C.payMemo("anh_hoàn", "Đóng quỹ {thang}/{nam}", dec, ""), (code + " DONG QUY 12 2026").slice(0, 25).trim());
+  assert.equal(C.payMemo("anh_hoàn", "{thang}/{nam}", dec, ""), code + " T12 2026");
+  assert.equal(C.payMemo("anh_hoàn", "", dec, ""), code);
+  assert.equal(C.payMemo("anh_hoàn", "{ten} T{thang}", dec, "Anh Hoàn"), code + " ANH HOAN T12");
+  assert.equal(C.payMemo("anh_hoàn", "{ten} T{thang}", dec, "Trang Nguyễn"), code + " TRANGNGUYEN T12"); // quá dài thì bỏ dấu cách, giữ đủ tháng
+  assert.equal(C.payMemo("anh_hoàn", "{ten} T{thang}", dec, "Đặng Nguyễn Phương Trinh"), code + " DANGNGUYENP T12");
+  assert.equal(C.matchMemo("CT DEN " + (code + " ANH HOAN T12").replace(/ /g, ""), ms), "anh_hoàn");
+  assert.equal(C.clubConfig({ memoNote: "THANG {thang}" }).memoNote, "{ten} T{thang}"); // cài đặt mặc định cũ
+  assert.match(C.payMemo("anh_hoàn", "THANG {thang}", Date.UTC(2026, 11, 31, 18), ""), /THANG 1$/);
   for (const n of ["THANG {thang}", "{thang}/{nam}", "QUY 122026", "quỹ đội tháng {thang} năm {nam}"]) {
-    const memo = C.payMemo("anh_hoàn", n, dec);
+    const memo = C.payMemo("anh_hoàn", n, dec, "");
     assert.ok(memo.length <= 25);
     for (const x of [memo, memo.replace(/ /g, ""), "MBVCB.99." + memo + ".CT tu 0123456789", memo.toLowerCase()]) assert.equal(C.matchMemo(x, ms), "anh_hoàn", x);
   }

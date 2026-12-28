@@ -196,7 +196,7 @@ const MemberSelect = ({ c, value, onChange, label = "Chọn thành viên" }) => 
 // ─── QUỸ ─────────────────────────────────────────────────────────────────────
 // Mã QR và thông tin chuyển khoản cho đúng số tiền còn thiếu
 function PayBox({ c, row }) {
-  const C = window.CORE, b = c.config.bank, memo = C.payMemo(row.id, c.config.memoNote);
+  const C = window.CORE, b = c.config.bank, memo = C.payMemo(row.id, c.config.memoNote, undefined, row.name);
   const [copied, setCopied] = useState("");
   if (!b.acc || !b.code) return <p className="hint" style={{ margin: 0 }}>Admin chưa khai tài khoản nhận quỹ.</p>;
   const line = (k, l, v, raw) => <div className="cl-row cl-item"><span className="n">{v}<small>{l}</small></span>
@@ -597,7 +597,7 @@ function ClubSettings({ c }) {
         <label>Chủ tài khoản<input className="field" value={v.bank.holder} onChange={e => bank("holder", e.target.value)} /></label>
         <label style={{ gridColumn: "1 / -1" }}>Ghi chú sau mã nộp quỹ<input className="field" value={v.memoNote} maxLength={40} onChange={e => set("memoNote", e.target.value)} /></label>
       </div>
-      <p className="hint" style={{ margin: "8px 0 0" }}>Nội dung sẽ là <b>{window.CORE.payMemo(c.mid || "mau", v.memoNote)}</b>. Gõ {"{thang}"} hoặc {"{nam}"} để tự thay theo ngày nộp. Phần mã QUY giữ cố định để nhận ra người nộp.</p>
+      <p className="hint" style={{ margin: "8px 0 0" }}>Nội dung sẽ là <b>{window.CORE.payMemo(c.mid || "mau", v.memoNote, undefined, c.mine ? c.mine.name : "Ten")}</b>. Gõ {"{ten}"} để thay bằng tên người nộp, {"{thang}"} hoặc {"{nam}"} theo ngày nộp. Phần mã QUY giữ cố định để nhận ra người nộp.</p>
       <button className="btn block" style={{ marginTop: 14 }} disabled={!dirty} onClick={() => c.update({ config: v })}>Lưu cài đặt</button>
     </div>
   );

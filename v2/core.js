@@ -11,7 +11,7 @@ export const DEFAULT_CLUB_CONFIG = {
   pollDay: 4,          // 0 = Chủ nhật … 4 = Thứ 5
   pollHour: 9,         // giờ Việt Nam
   remindHour: 19,      // giờ nhắc, ngày trước buổi đánh
-  memoNote: "THANG {thang}", // phần chữ sau mã chuyển khoản
+  memoNote: "{ten} T{thang}", // phần chữ sau mã chuyển khoản
   bank: { code: "", acc: "", holder: "" },
 };
 export function clubConfig(c) {
@@ -22,6 +22,8 @@ export function clubConfig(c) {
     feeAmount: num("feeAmount"), lateFine: num("lateFine"), absentFine: num("absentFine"), showStake: num("showStake"),
     pollDay: num("pollDay"), pollHour: num("pollHour"), remindHour: num("remindHour"),
     feeAuto: c.feeAuto !== false, feeRemindDay: num("feeRemindDay"), feeRemindHour: num("feeRemindHour"),
+    // "THANG {thang}" là mặc định cũ đã lưu trong cài đặt, chuyển sang mẫu có tên người nộp
+    memoNote: c.memoNote == null || c.memoNote === "THANG {thang}" ? DEFAULT_CLUB_CONFIG.memoNote : c.memoNote,
     bank: { ...DEFAULT_CLUB_CONFIG.bank, ...(c.bank || {}) },
   };
 }
@@ -187,14 +189,21 @@ export function memoCode(mid) {
   for (const ch of String(mid)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
   return "QUY" + String(h % 1000000).padStart(6, "0");
 }
-// Nội dung đầy đủ: mã + ghi chú do admin đặt, {thang} và {nam} tự thay theo ngày nộp. Ví dụ "QUY042137 THANG 12".
-// Chỉ dùng chữ không dấu và số, tối đa 25 ký tự để ngân hàng không cắt hay đổi nội dung.
-export function payMemo(mid, note, now = Date.now()) {
-  const [y, m] = vnNow(now).iso.split("-");
-  let n = String(note || "").replace(/\{thang\}/gi, String(Number(m))).replace(/\{nam\}/gi, y)
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "D").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
-  if (/^\d/.test(n)) n = "T" + n; // tránh dính số vào mã khi ngân hàng bỏ khoảng trắng
-  return (memoCode(mid) + " " + n).slice(0, 25).trim();
+// Nội dung đầy đủ: mã + ghi chú do admin đặt. {ten} thay bằng tên người nộp, {thang} và {nam} theo ngày nộp.
+// Ví dụ "QUY924655 ANH TUAN T1". Chỉ dùng chữ không dấu và số, tối đa 25 ký tự để ngân hàng không cắt hay đổi nội dung;
+// tên dài thì rút gọn tên để không mất mã và tháng.
+const ascii = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "D").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
+export function payMemo(mid, note, now = Date.now(), name = "") {
+  const [y, m] = vnNow(now).iso.split("-"), max = 25;
+  const build = (ten) => {
+    let n = ascii(String(note || "").replace(/\{thang\}/gi, String(Number(m))).replace(/\{nam\}/gi, y).replace(/\{ten\}/gi, ten));
+    if (/^\d/.test(n)) n = "T" + n; // tránh dính số vào mã khi ngân hàng bỏ khoảng trắng
+    return (memoCode(mid) + " " + n).trim();
+  };
+  let ten = ascii(name);
+  if (build(ten).length > max) ten = ten.replace(/ /g, "");
+  while (ten && build(ten).length > max) ten = ten.slice(0, -1);
+  return build(ten).slice(0, max).trim();
 }
 // Tìm người đóng từ nội dung chuyển khoản, chỉ dựa vào mã. Không rõ hoặc khớp nhiều người thì trả null để admin gán tay.
 export function matchMemo(content, members) {
