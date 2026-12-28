@@ -162,9 +162,9 @@ button.hlc{font:inherit;color:inherit}
 .sw{width:10px;height:10px;border-radius:3px;display:inline-block}
 
 /* TAB BAR */
-.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:calc(100% - 20px);max-width:560px;z-index:40;
-  background:rgba(255,255,255,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  border:1px solid var(--line2);border-radius:6px;display:flex;padding:5px;box-shadow:none}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;--pb:env(safe-area-inset-bottom,0px);
+  background:rgba(255,255,255,.96);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line2);display:flex;padding:6px max(10px,calc((100% - 560px)/2)) max(6px,calc(var(--pb) - 8px))}
 .tabbar button{flex:1;background:none;border:0;color:var(--muted);padding:8px 2px 7px;border-radius:6px;display:flex;flex-direction:column;align-items:center;gap:3px;
   font-size:10.5px;font-weight:800;transition:all .18s;min-width:0}
 .tabbar button.on{color:#fff;background:var(--brown);box-shadow:none}
